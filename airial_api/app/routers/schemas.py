@@ -1,7 +1,4 @@
-# Endpoints for managing schemas in the API
-# Author: Michael B. Lance
-
-# ---------------------------------------------------------------------------------------------------------------------------
+"""Endpoints for managing label schemas in the API."""
 
 from uuid import UUID
 
@@ -9,7 +6,7 @@ from flask import Blueprint
 from flask_login import login_required
 from flask_pydantic import validate
 
-from app.decorators import permission_required
+from app.decorators import body_permission_required, path_permission_required
 from app.extensions import base
 from database.object_models.project_management.labels import Label
 from database.object_models.project_management.models import Model
@@ -25,10 +22,16 @@ schemaBp = Blueprint("schemas", __name__, url_prefix="/api/v1/schemas")
 @schemaBp.get("/<int:schema_id>/labels")
 @schemaBp.get("/<uuid:schema_id>/labels")
 @login_required
-@permission_required("access")
+@path_permission_required(Schema, "schema_id", "access")
 def get_labels(schema_id: int | UUID):
-    """
-    Retrieve all labels associated with a specific schema.
+    """Retrieve all labels associated with a specific schema.
+
+    Args:
+        schema_id: Primary key of the schema (integer ID or UUID).
+
+    Returns:
+        Tuple containing list of serialized labels and HTTP status 200.
+
     ---
     parameters:
       - name: schema_id
@@ -54,7 +57,6 @@ def get_labels(schema_id: int | UUID):
       500:
         description: Database error.
     """
-
     labels = base.get_children(Label, Schema, schema_id)
 
     return [label.serialize() for label in labels], 200
@@ -66,10 +68,16 @@ def get_labels(schema_id: int | UUID):
 @schemaBp.get("/<int:schema_id>/models")
 @schemaBp.get("/<uuid:schema_id>/models")
 @login_required
-@permission_required("access")
+@path_permission_required(Schema, "schema_id", "access")
 def get_models(schema_id: int | UUID):
-    """
-    Retrieve all models associated with a specific schema.
+    """Retrieve all models associated with a specific schema.
+
+    Args:
+        schema_id: Primary key of the schema (integer ID or UUID).
+
+    Returns:
+        Tuple containing list of serialized models and HTTP status 200.
+
     ---
     parameters:
       - name: schema_id
@@ -95,7 +103,6 @@ def get_models(schema_id: int | UUID):
       500:
         description: Database error.
     """
-
     models = base.get_children(Model, Schema, schema_id)
 
     return [model.serialize() for model in models], 200
@@ -107,11 +114,17 @@ def get_models(schema_id: int | UUID):
 
 @schemaBp.post("")
 @login_required
-@permission_required("access")
 @validate()
+@body_permission_required("access")
 def create(body: createSchemaReq):
-    """
-    Create a new schema object.
+    """Create a new schema object.
+
+    Args:
+        body: Schema creation payload.
+
+    Returns:
+        Tuple containing the serialized created schema and HTTP status 201.
+
     ---
     parameters:
       - name: body
@@ -143,10 +156,16 @@ def create(body: createSchemaReq):
 @schemaBp.delete("/<int:schema_id>")
 @schemaBp.delete("/<uuid:schema_id>")
 @login_required
-@permission_required("access")
+@path_permission_required(Schema, "schema_id", "access")
 def delete_schema(schema_id: int | UUID):
-    """
-    Delete a schema by its integer ID or UUID.
+    """Delete a schema by its integer ID or UUID.
+
+    Args:
+        schema_id: Primary key of the schema to delete.
+
+    Returns:
+        Tuple containing empty string and HTTP status 204.
+
     ---
     parameters:
       - name: schema_id
@@ -172,7 +191,6 @@ def delete_schema(schema_id: int | UUID):
       500:
         description: Database error.
     """
-
     base.delete(Schema, schema_id)
 
     return "", 204

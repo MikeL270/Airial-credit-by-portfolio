@@ -36,6 +36,7 @@ Airial is an aerial wildlife census and abundance estimation platform designed f
 
 ### 1. Frontend Web App (`generator_web_app/`)
 * **Framework**: Vue 3 using `<script setup lang="ts">` and Vite 6.
+* **Data Modeling**: Modular domain model abstraction (`src/types/models/` and `@/models`) mirroring the backend API's Pydantic response models across `core`, `project_management`, and `user_management`. See [Frontend Architecture & Data Modeling](frontend-architecture.md).
 * **State Management**: [Pinia](https://pinia.vuejs.org/) stores (`projectStore.ts`, `cropperStore.ts`, `cropVerifierStore.ts`, `systemStore.ts`) with `pinia-plugin-persistedstate`.
 * **Annotation Canvas**: Built with [Vue-Konva](https://konvajs.org/docs/vue/) for interactive zooming, panning, and rendering/editing bounding boxes on high-resolution image crops.
 * **Routing**: Dynamic routing with navigation guards checking API bootstrap readiness and authentication state.
@@ -47,6 +48,9 @@ Airial is an aerial wildlife census and abundance estimation platform designed f
   * `autocropper.py`: Batch retrieval, K-Means crop triggering, reviewed area and annotation generation.
   * `cropverifier.py`: Single prediction chip serving and review status tracking.
   * `images.py`: Image metadata, S3 presigned GET/PUT URLs, multipart upload coordination.
+  * `image_footprints.py`, `image_metadata.py`: Georeferenced footprints and flight telemetry, posted by the survey preparation tooling.
+  * `active_measurements.py`: Abundance estimation: tiles, proposal generations, the next tile to review, the running estimate, the survey terms and the preparation status.
+  * `survey_maps.py`: The survey map: footprints as GeoJSON, the detections placed on the ground, and images drawn onto the ground.
   * `projects.py`, `surveys.py`, `herd_units.py`, `models.py`, `schemas.py`, `labels.py`: Hierarchy management.
   * `authenticate.py`, `users.py`, `roles.py`, `organizations.py`: User identity and session management.
 
@@ -61,7 +65,7 @@ Airial is an aerial wildlife census and abundance estimation platform designed f
 ### 4. Authorization & Permissions (SpiceDB)
 * **ReBAC Engine**: Built on Google Zanzibar concepts using [SpiceDB](https://authzed.com/spicedb).
 * **Schema Definition**: Located in `airial_api/database/spicedb_schema/schema.zed`.
-* **Route Protection**: Declarative route decorators (`@permission_required("access")`, `@roles_required("admin")`) enforce permissions via gRPC calls to SpiceDB before executing business logic.
+* **Route Protection**: Explicit per-route authorization decorators in `airial_api/app/decorators/` (`@path_permission_required`, `@query_permission_required`, `@body_permission_required`, `@bulk_permission_required`, `@roles_required`) pair with `RequestBase` schemas (`auth_targets()`) to enforce permissions via batched gRPC calls to SpiceDB before executing business logic.
 
 ### 5. Cache & Session Store (Valkey 8.1)
 * Open-source, drop-in Redis fork.

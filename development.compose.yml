@@ -1,7 +1,7 @@
 services:
   db:
     container_name: prong_gres
-    image: postgres:18
+    image: docker.io/postgis/postgis:17-3.5
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h localhost -U pronghorn_count -d testing"]
       interval: 5s
@@ -59,7 +59,7 @@ services:
     container_name: prong_dev_api
     build:
       context: .
-      dockerfile: airial.containerfile
+      dockerfile: containerfiles/development.airial.containerfile
     environment:
       ORIGIN_URL: ${ORIGIN_URL}
       ROOT: ${ROOT}
@@ -69,6 +69,9 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       VALKEY_HOST: ${VALKEY_HOST}
       SESSION_REDIS: ${SESSION_REDIS}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE}
+      SESSION_COOKIE_SAMESITE: ${SESSION_COOKIE_SAMESITE}
+      SESSION_PERMANENT: ${SESSION_PERMANENT}
       CACHE_REDIS: ${CACHE_REDIS}
       AWS_ENDPOINT_URL_S3: ${AWS_ENDPOINT_URL_S3}
       DB_HOST: ${DB_HOST}
@@ -112,7 +115,7 @@ services:
     container_name: prong_dev_webapp
     build:
       context: .
-      dockerfile: development.prongwebapp.containerfile  
+      dockerfile: containerfiles/development.prongwebapp.containerfile
     environment:
       VITE_API_URL: ${VITE_API_URL}
     volumes:

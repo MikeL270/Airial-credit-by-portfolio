@@ -34,7 +34,7 @@ This document is the primary onboarding and operational guide for AI coding assi
              |                            |       |                            |
              v                            v       v                            v
 +------------------------+   +--------------+   +---------------+   +------------------------+
-|     PostgreSQL 18      |   |  Valkey 8.1  |   |    SpiceDB    |   |     S3 / Ceph API      |
+| PostgreSQL 17+PostGIS  |   |  Valkey 8.1  |   |    SpiceDB    |   |     S3 / Ceph API      |
 |  (Custom Psycopg3 DB)  |   | (Cache/Sess) |   |    (ReBAC)    |   |    (Images/Crops)      |
 +------------------------+   +--------------+   +---------------+   +------------------------+
 ```
@@ -45,13 +45,13 @@ This document is the primary onboarding and operational guide for AI coding assi
 | :--- | :--- | :--- | :--- |
 | **Frontend** | Vue 3, TypeScript 5.8, Vite 6, Pinia, Bootstrap 5, Vue-Konva | `generator_web_app/` | SPA for labeling, verification, and data administration |
 | **Backend API** | Python 3.13+, Flask 3.1, Werkzeug, uv | `airial_api/` | RESTful API, custom database layer, image processing |
-| **Database** | PostgreSQL 18 | `docs/database/schemas/airial1-0.sql`, `migrations/` | Schemas: `core`, `projectmanagement`, `usermanagement` (Canonical DDL in `docs/database/schemas/airial1-0.sql`) |
+| **Database** | PostgreSQL 17 + PostGIS 3.5 | `docs/database/schemas/airial1-2.sql`, `local_db/migrations/` | Schemas: `core`, `projectmanagement`, `usermanagement` (Canonical DDL in `docs/database/schemas/airial1-2.sql`) |
 | **Database Abstraction**| Psycopg 3 (`psycopg[binary]`, `psycopg-pool`) | `airial_api/database/` | **STRICTLY NO ORM**. Custom high-performance abstraction |
 | **Authorization** | SpiceDB (Authzed client, gRPC) | `airial_api/database/spicedb_schema/` | Fine-grained Relationship-Based Access Control (ReBAC) |
 | **Cache & Sessions** | Valkey 8.1 (open-source Redis fork) | Port 6379 | DB 0: Flask-Session, DB 1: Flask-Caching |
 | **Object Storage** | S3 API (Ceph Object Gateway or AWS S3) | Boto3 client | Aerial survey imagery, crops, artifacts |
 | **CV / Labeling Tool** | OpenCV, NumPy, Scikit-Learn (KMeans) | `airial_api/crop_generator.py` | Spatial clustering & subcrop generation |
-| **Migrations** | Atlas | `migrations/` | Managed declarative/versioned SQL migrations |
+| **Migrations** | Atlas | `local_db/migrations/` | Managed declarative/versioned SQL migrations |
 
 ---
 
@@ -96,9 +96,14 @@ platform (root)
                           └── label
 ```
 
-### Route Enforcement (`airial_api/app/decorators.py`)
-* `@permission_required("access")`: Automatically inspects request parameters (e.g., `image_id`, `herd_unit_id`), checks object existence in DB, extracts UUIDs, and executes a SpiceDB `CheckPermission` or `BulkCheckPermission`.
+### Route Enforcement (`airial_api/app/decorators/`)
+* Explicit per-request-type SpiceDB decorators paired to each route:
+  * `@path_permission_required(ModelCls, param, permission)`: Authorizes a resource identified by a route path parameter.
+  * `@query_permission_required(permission)`: Authorizes targets declared by a validated `IdQuery` (`query.auth_targets()`).
+  * `@body_permission_required(permission)`: Authorizes targets declared by a validated `ResourceRequest` (`body.auth_targets()`).
+  * `@bulk_permission_required(permission, ModelCls=None, allow_missing=False)`: Authorizes `BulkRequest` (`object_ids`) or `BatchRequest` (`requests`) payloads.
 * `@roles_required("admin")`: Enforces traditional administrative roles on users.
+* Request/query schemas inherit from `RequestBase` (`IdQuery`, `BulkRequest`, `ResourceRequest`, `BatchRequest[ItemT]`) in `airial_api/database/object_models/base.py`, while `DBbase.__spice_type__` declares the SpiceDB object type on each model.
 * When inserting records that live under parents, the API writes the corresponding relationship into SpiceDB using `Database.write_spice_relationships(...)`.
 
 ---
@@ -144,7 +149,7 @@ High-resolution aerial survey frames can be hundreds of megapixels. Annotators c
 | File | Primary Use Case | Database Source |
 | :--- | :--- | :--- |
 | `development.compose.yml` | Normal local dev | Restores sample DB from `local_db/pct_b` & SpiceDB from `local_db/backup.zed` |
-| `bootstrap-dev.compose.yml` | Clean dev environment | Initializes fresh schema from `local_db/db_definitions.sql` & `schema.zed` |
+| `bootstrap-dev.compose.yml` | Clean dev environment | Initializes fresh schema from `docs/database/schemas/airial1-2.sql` & `schema.zed` |
 | `production.compose.yml` | Production deployment | Hardened setup with TLS certificates, Gunicorn WSGI, and Nginx |
 
 ### Common Commands
@@ -181,3 +186,28 @@ When modifying this repository, follow these principles:
 3. **Respect dual-ID typing**: Keep methods compatible with both `int` and `UUID` IDs (`PrimaryKey = int | UUID`).
 4. **Maintain SpiceDB consistency**: If you add new hierarchical entities or relationships, update `schema.zed` and ensure relationship writes occur on record creation.
 5. **Handle images carefully**: Large image payloads belong in S3 (or Valkey cache for ephemeral crops); never store raw image bytes in PostgreSQL.
+6. **No module-level mutable state in the API**: it runs under gunicorn with several worker processes, so a process-level cache or registry is invisible to the other workers. Shared state belongs in Valkey (msgpack-serialised via `packb` / `unpackb`) or PostgreSQL.
+7. **When you encounter a typo, fix it**: Never attempt to apply some sort of "backwards-compatible" patch that ends up muddying up the code.
+8. **Enforce Swagger/OpenAPI Docstrings on Routers**:
+   Every endpoint handler in `airial_api/app/routers/` must include a complete docstring combining:
+   * Google Python Style Guide summary, `Args:`, `Returns:`, and `Raises:` where appropriate.
+   * Standardized Flasgger/OpenAPI YAML specification block separated by `---` defining all `parameters:` (path, query, body with types, schemas, and descriptions) and `responses:` (HTTP status codes with descriptions).
+   * Dual-identifier path routes (`<int:id>` and `<uuid:id>`) must declare parameter schemas using `schema: oneOf: [- type: integer, - type: string, format: uuid]`.
+9. **Report and track discovered bugs separately**: Follow Section 9 whenever you uncover a pre-existing or out-of-scope bug.
+
+---
+
+## 9. Discovered Bug & Issue Tracking Workflow
+
+To keep feature/test branches focused and ensure bugs are properly tracked in GitLab, follow this process whenever you discover a bug outside the current task's scope:
+
+1. **Ask the user how to proceed**:
+   * Summarize the bug, affected file(s), and root cause.
+   * Ask whether they want it **fixed right away** or **just documented** for later.
+2. **Document the bug in GitLab (`glab`)**:
+   * Create a GitLab issue (`glab issue create --label "Bug" ...`) describing the symptom, root cause, and expected behavior.
+   * If the user only wants it documented, stop here and report the issue link.
+3. **Fix on a dedicated branch off `indev`** (when the user wants it fixed right away):
+   * Do **not** bundle the fix into an unrelated feature or test branch.
+   * Create a new branch off `origin/indev` (e.g., `fix/<short-description>`), implement and verify the fix, commit, and push.
+   * Open a Merge Request targeting `indev` (`glab mr create --target-branch indev ...`) that references the issue (e.g., `Closes #<issue_id>`).

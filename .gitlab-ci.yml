@@ -1,0 +1,26 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+default:
+  tags:
+    - airial-runner
+
+variables:
+  FF_USE_FASTZIP: "true"
+  ARTIFACT_COMPRESSION_LEVEL: "fastest"
+  CACHE_COMPRESSION_LEVEL: "fastest"
+
+stages:
+  - lint
+  - test
+  - build
+  - deploy
+
+
+include:
+  - local: '.gitlab/ci/lint.yml'
+  - local: '.gitlab/ci/test.yml'
+  - local: '.gitlab/ci/build.yml'
+  - local: '.gitlab/ci/deploy.yml'

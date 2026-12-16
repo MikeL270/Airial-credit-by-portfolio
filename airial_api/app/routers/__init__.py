@@ -1,30 +1,29 @@
-# Core router for the API
-# Author: Michael B. Lance
-# TODO: Finish removing endpoints into sub routers
-
-# ---------------------------------------------------------------------------------------------------------------------------#
-
+"""Core router package registering API blueprints."""
 
 from flask import Blueprint
 
+from .active_measurements import activeMeasBp
+from .am_units import amUnitBp
+from .annotations import annotBp
 from .authenticate import authBp
 from .autocropper import cropBp
 from .cropverifier import verifierBp
 from .herd_units import herdunitBp
+from .image_footprints import imageFootprintBp
+from .image_metadata import imageMetadataBp
 from .images import imageBp
+from .labels import labelBp
 from .models import modelBp
 from .organizations import orgBp
+from .predictions import predBp
 from .projects import projectBp
 from .reviewed_area import raBp
-from .schemas import schemaBp
-from .surveys import surveyBp
-from .users import userBp
-from .annotations import annotBp
-from .system import systemBp
 from .roles import roleBp
-from .labels import labelBp
-from .active_measurements import activeMeasBp
-from .am_units import amUnitBp
+from .schemas import schemaBp
+from .survey_maps import surveyMapBp
+from .surveys import surveyBp
+from .system import systemBp
+from .users import userBp
 
 # ---------------------------------------------------------------------------------------------------------------------------#
 
@@ -32,12 +31,15 @@ bp = Blueprint("app", __name__)
 
 bp.register_blueprint(herdunitBp)
 bp.register_blueprint(imageBp)
+bp.register_blueprint(imageMetadataBp)
+bp.register_blueprint(imageFootprintBp)
 
 bp.register_blueprint(modelBp)
 bp.register_blueprint(projectBp)
 
 bp.register_blueprint(schemaBp)
 bp.register_blueprint(surveyBp)
+bp.register_blueprint(surveyMapBp)
 
 bp.register_blueprint(verifierBp)
 bp.register_blueprint(raBp)
@@ -56,3 +58,5 @@ bp.register_blueprint(labelBp)
 
 bp.register_blueprint(activeMeasBp)
 bp.register_blueprint(amUnitBp)
+
+bp.register_blueprint(predBp)

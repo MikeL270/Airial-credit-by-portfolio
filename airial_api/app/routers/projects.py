@@ -1,10 +1,19 @@
-# Endpoints for managing projects in the API
-# Author: Michael B. Lance
+"""Endpoints for managing projects in the API."""
 
-# ---------------------------------------------------------------------------------------------------------------------------
-
+from typing import cast
 from uuid import UUID
 
+from flask import Blueprint, session
+from flask_login import current_user, login_required
+from flask_pydantic import validate
+from msgpack import unpackb
+
+from app.decorators import body_permission_required, path_permission_required
+from app.extensions import base
+from database.object_models.project_management import (
+    Project,
+    ProjectsHerdUnits,
+)
 from database.object_models.project_management.herd_units import HerdUnit
 from database.object_models.project_management.models import Model
 from database.object_models.project_management.projectmanagement_bindings import (
@@ -15,22 +24,12 @@ from database.object_models.project_management.projectmanagement_bindings import
 from database.object_models.project_management.projects import createProjectReq
 from database.object_models.project_management.schemas import Schema
 from database.object_models.project_management.surveys import Survey
-from database.object_models.user_management import User, Organization
-from flask import Blueprint, session
-from flask_login import login_required, current_user
-from flask_pydantic import validate
-from msgpack import unpackb
-from typing import cast
-
-from app.decorators import permission_required
-
-from app.extensions import base
-from database.object_models.project_management import (
-    Project,
-    ProjectsHerdUnits,
+from database.object_models.user_management import (
+    Organization,
+    OrganizationProject,
+    User,
 )
-
-from database.object_models.user_management import OrganizationProject
+from database.object_models.user_management.roles import Role
 
 projectBp = Blueprint("projects", __name__, url_prefix="/api/v1/projects")
 
@@ -40,11 +39,13 @@ projectBp = Blueprint("projects", __name__, url_prefix="/api/v1/projects")
 
 @projectBp.get("")
 @login_required
-@permission_required("access")
 @validate()
 def get_all():
-    """
-    Retrieve all projects belonging to the currently active session organization.
+    """Retrieve all projects belonging to the currently active session organization.
+
+    Returns:
+        Tuple containing list of serialized projects and HTTP status 200.
+
     ---
     responses:
       200:
@@ -54,7 +55,6 @@ def get_all():
       500:
         description: Database or session error.
     """
-
     org_id = session.get("active_org_uuid")
     active_org = session.get(f"org_{org_id}")
     org = Organization(**unpackb(active_org))
@@ -71,10 +71,16 @@ def get_all():
 @projectBp.get("/<int:project_id>")
 @projectBp.get("/<uuid:project_id>")
 @login_required
-@permission_required("access")
+@path_permission_required(Project, "project_id", "access")
 def get_by_id(project_id: int | UUID):
-    """
-    Request a project object from the database using its integer PK or UUID.
+    """Request a project object from the database using its integer PK or UUID.
+
+    Args:
+        project_id: Primary key of the project (integer ID or UUID).
+
+    Returns:
+        Tuple containing the serialized project and HTTP status 200.
+
     ---
     parameters:
       - name: project_id
@@ -100,7 +106,6 @@ def get_by_id(project_id: int | UUID):
       500:
         description: Database error.
     """
-
     return base.get(Project, project_id).serialize(), 200
 
 
@@ -109,11 +114,17 @@ def get_by_id(project_id: int | UUID):
 
 @projectBp.get("/<int:project_id>/models")
 @projectBp.get("/<uuid:project_id>/models")
-@permission_required("access")
 @login_required
+@path_permission_required(Project, "project_id", "access")
 def get_models(project_id: int | UUID):
-    """
-    Retrieve all models associated with a specific project.
+    """Retrieve all models associated with a specific project.
+
+    Args:
+        project_id: Primary key of the project (integer ID or UUID).
+
+    Returns:
+        Tuple containing list of serialized models and HTTP status 200.
+
     ---
     parameters:
       - name: project_id
@@ -139,7 +150,6 @@ def get_models(project_id: int | UUID):
       500:
         description: Database error.
     """
-
     if isinstance(project_id, UUID):
         project = base.get(Project, project_id)
         project_id = project.project_id
@@ -155,10 +165,16 @@ def get_models(project_id: int | UUID):
 @projectBp.get("/<int:project_id>/herd-units")
 @projectBp.get("/<uuid:project_id>/herd-units")
 @login_required
-@permission_required("access")
+@path_permission_required(Project, "project_id", "access")
 def get_herd_units(project_id: int | UUID):
-    """
-    Retrieve all herd units associated with a specific project.
+    """Retrieve all herd units associated with a specific project.
+
+    Args:
+        project_id: Primary key of the project (integer ID or UUID).
+
+    Returns:
+        Tuple containing list of serialized herd units and HTTP status 200.
+
     ---
     parameters:
       - name: project_id
@@ -184,7 +200,6 @@ def get_herd_units(project_id: int | UUID):
       500:
         description: Database error.
     """
-
     if isinstance(project_id, UUID):
         project = base.get(Project, project_id)
         project_id = project.project_id
@@ -202,10 +217,16 @@ def get_herd_units(project_id: int | UUID):
 @projectBp.get("/<int:project_id>/surveys")
 @projectBp.get("/<uuid:project_id>/surveys")
 @login_required
-@permission_required("access")
+@path_permission_required(Project, "project_id", "access")
 def get_surveys(project_id: int | UUID):
-    """
-    Retrieve all surveys associated with a specific project.
+    """Retrieve all surveys associated with a specific project.
+
+    Args:
+        project_id: Primary key of the project (integer ID or UUID).
+
+    Returns:
+        Tuple containing list of serialized surveys and HTTP status 200.
+
     ---
     parameters:
       - name: project_id
@@ -231,7 +252,6 @@ def get_surveys(project_id: int | UUID):
       500:
         description: Database error.
     """
-
     if isinstance(project_id, UUID):
         project = base.get(Project, project_id)
         project_id = project.project_id
@@ -247,10 +267,16 @@ def get_surveys(project_id: int | UUID):
 @projectBp.get("/<int:project_id>/schemas")
 @projectBp.get("/<uuid:project_id>/schemas")
 @login_required
-@permission_required("access")
+@path_permission_required(Project, "project_id", "access")
 def get_schemas(project_id: int | UUID):
-    """
-    Retrieve all schemas associated with a specific project.
+    """Retrieve all schemas associated with a specific project.
+
+    Args:
+        project_id: Primary key of the project (integer ID or UUID).
+
+    Returns:
+        Tuple containing list of serialized schemas and HTTP status 200.
+
     ---
     parameters:
       - name: project_id
@@ -276,7 +302,6 @@ def get_schemas(project_id: int | UUID):
       500:
         description: Database error.
     """
-
     if isinstance(project_id, UUID):
         project = base.get(Project, project_id)
         project_id = project.project_id
@@ -292,11 +317,17 @@ def get_schemas(project_id: int | UUID):
 
 @projectBp.post("")
 @login_required
-@permission_required("access")
 @validate()
+@body_permission_required("access")
 def create(body: createProjectReq):
-    """
-    Create a new project object.
+    """Create a new project object.
+
+    Args:
+        body: Project creation payload.
+
+    Returns:
+        Tuple containing the serialized created project and HTTP status 201.
+
     ---
     parameters:
       - name: body
@@ -316,7 +347,9 @@ def create(body: createProjectReq):
       500:
         description: Database error.
     """
-    return base.insert(Project, body, cast(User, current_user)).serialize(), 201
+    role = base.where(Role, {"name": "admin"})[0]
+
+    return base.insert(Project, body, cast(User, current_user), role).serialize(), 201
 
 
 # ---------------------------------------------------------------------------------------------------------------------------
@@ -326,10 +359,16 @@ def create(body: createProjectReq):
 @projectBp.delete("/<int:project_id>")
 @projectBp.delete("/<uuid:project_id>")
 @login_required
-@permission_required("access")
+@path_permission_required(Project, "project_id", "access")
 def delete(project_id: int | UUID):
-    """
-    Delete a project by its integer ID or UUID.
+    """Delete a project by its integer ID or UUID.
+
+    Args:
+        project_id: Primary key of the project to delete.
+
+    Returns:
+        Tuple containing empty string and HTTP status 204.
+
     ---
     parameters:
       - name: project_id
@@ -355,7 +394,6 @@ def delete(project_id: int | UUID):
       500:
         description: Database error.
     """
-
     base.delete(Project, project_id)
 
     return "", 204

@@ -1,7 +1,4 @@
-# Endpoints for managing predictions in the API
-# Author: Michael B. Lance
-
-# ---------------------------------------------------------------------------------------------------------------------------
+"""Endpoints for managing model predictions in the API."""
 
 from uuid import UUID
 
@@ -9,7 +6,11 @@ from flask import Blueprint
 from flask_login import login_required
 from flask_pydantic import validate
 
-from app.decorators import permission_required
+from app.decorators import (
+    body_permission_required,
+    bulk_permission_required,
+    path_permission_required,
+)
 from app.extensions import base
 from database.object_models.base import BulkRequest
 from database.object_models.core import (
@@ -25,11 +26,17 @@ predBp = Blueprint("predictions", __name__, url_prefix="/api/v1/predictions")
 
 @predBp.get("")
 @login_required
-@permission_required("access")
 @validate()
+@bulk_permission_required("access", Prediction, allow_missing=True)
 def get_predictions(query: BulkRequest):
-    """
-    Retrieve multiple prediction objects by a list of integer IDs or UUIDs.
+    """Retrieve multiple prediction objects by a list of integer IDs or UUIDs.
+
+    Args:
+        query: Bulk request containing list of prediction IDs.
+
+    Returns:
+        Tuple containing list of serialized predictions and HTTP status 200.
+
     ---
     parameters:
       - name: object_ids
@@ -52,7 +59,6 @@ def get_predictions(query: BulkRequest):
       500:
         description: Database error.
     """
-
     predictions = base.bulk_get(Prediction, query)
 
     return [pred.serialize() for pred in predictions], 200
@@ -63,11 +69,17 @@ def get_predictions(query: BulkRequest):
 
 @predBp.get("/<int:prediction_id>")
 @predBp.get("/<uuid:prediction_id>")
-@permission_required("access")
 @login_required
+@path_permission_required(Prediction, "prediction_id", "access")
 def get_prediction_by_id(prediction_id: int | UUID):
-    """
-    Retrieve a single prediction by its integer ID or UUID.
+    """Retrieve a single prediction by its integer ID or UUID.
+
+    Args:
+        prediction_id: Primary key of the prediction (integer ID or UUID).
+
+    Returns:
+        Tuple containing the serialized prediction and HTTP status 200.
+
     ---
     parameters:
       - name: prediction_id
@@ -93,7 +105,6 @@ def get_prediction_by_id(prediction_id: int | UUID):
       500:
         description: Database error.
     """
-
     return base.get(Prediction, prediction_id).serialize(), 200
 
 
@@ -103,11 +114,17 @@ def get_prediction_by_id(prediction_id: int | UUID):
 
 @predBp.post("")
 @login_required
-@permission_required("access")
 @validate()
+@body_permission_required("access")
 def create_prediction(body: CreatePredictionReq):
-    """
-    Create a new prediction record.
+    """Create a new prediction record.
+
+    Args:
+        body: Prediction creation payload.
+
+    Returns:
+        Tuple containing the serialized created prediction and HTTP status 200.
+
     ---
     parameters:
       - name: body
@@ -125,5 +142,4 @@ def create_prediction(body: CreatePredictionReq):
       500:
         description: Database error.
     """
-
     return base.insert(Prediction, body).serialize(), 200
