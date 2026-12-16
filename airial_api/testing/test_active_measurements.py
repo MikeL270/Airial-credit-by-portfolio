@@ -836,7 +836,7 @@ class TestActiveMeasurements(MeasurementFixtures):
     def test_finished_keys_expire(self, auth_client, measurement, tiles, proposal, source_image):
         """A finished measurement's cache keys expire, also when rebuilt; resuming lifts the expiry."""
         uuid = measurement["uuid"]
-        survey = {"survey_id": SURVEY["uuid"]}
+        survey = {"survey_id": self._survey["uuid"]}
         keys = [key.format(uuid=uuid) for key in CACHE_KEYS]
 
         self._review(auth_client, 2)
